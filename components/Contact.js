@@ -23,23 +23,40 @@ function toText(d) {
 
 export default function Contact() {
   const formRef = useRef(null);
+  const pendingOccasionRef = useRef("");
+  const [formType, setFormType] = useState("order");
   const [msg, setMsg] = useState({ text: "", err: false });
   const [sending, setSending] = useState(false);
 
   // Occasion cards dispatch this event to pre-fill the form.
   useEffect(() => {
     const h = (e) => {
-      if (formRef.current) formRef.current.elements.occasion.value = e.detail;
+      if (formType === "order" && formRef.current?.elements.occasion) {
+        formRef.current.elements.occasion.value = e.detail;
+      } else {
+        pendingOccasionRef.current = e.detail;
+        setFormType("order");
+      }
     };
     window.addEventListener("select-occasion", h);
     return () => window.removeEventListener("select-occasion", h);
-  }, []);
+  }, [formType]);
 
-  const val = (n) => formRef.current.elements[n].value.trim();
+  useEffect(() => {
+    if (formType === "order" && pendingOccasionRef.current && formRef.current) {
+      formRef.current.elements.occasion.value = pendingOccasionRef.current;
+      pendingOccasionRef.current = "";
+    }
+  }, [formType]);
 
-  function collect() {
+  const val = (n) => formRef.current.elements[n]?.value.trim() || "";
+
+  function collect(type) {
     const f = formRef.current;
-    const bad = ["name", "company", "email", "qty"].filter((n) => !val(n));
+    const required = type === "general"
+      ? ["name", "phone", "email", "interest", "note"]
+      : ["name", "company", "email", "qty"];
+    const bad = required.filter((n) => !val(n));
     if (bad.length || !/^\S+@\S+\.\S+$/.test(val("email"))) {
       setMsg({ text: "Please fill all required fields with a valid email.", err: true });
       (bad.length ? f.elements[bad[0]] : f.elements.email).focus();
@@ -47,30 +64,34 @@ export default function Contact() {
     }
     setMsg({ text: "", err: false });
     const d = {};
-    FIELDS.forEach((k) => (d[k] = val(k)));
+    (type === "general" ? ["name", "phone", "email", "interest", "note", "website"] : FIELDS)
+      .forEach((k) => (d[k] = val(k)));
     return d;
   }
 
   async function onSubmit(e) {
     e.preventDefault();
-    const d = collect();
+    const type = e.currentTarget.dataset.formType;
+    const d = collect(type);
     if (!d || d.website) return; // honeypot
     setSending(true);
     try {
       const r = await fetch("/api/enquiry", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(d),
+        body: JSON.stringify({ ...d, formType: type }),
       });
       if (!r.ok) throw new Error("api");
       setMsg({ text: "Thank you! Your enquiry has been sent. We will get back to you shortly.", err: false });
       formRef.current.reset();
     } catch {
-      // Fallback: open the visitor's email app
+      const emailBody = type === "general"
+        ? `Hello the.chocora.co,\n\nName: ${d.name}\nMobile: ${d.phone}\nEmail: ${d.email}\nInterest: ${d.interest}\nMessage: ${d.note}`
+        : toText(d);
       location.href =
         "mailto:" + EMAIL +
-        "?subject=" + encodeURIComponent("Bulk Quote Request – " + d.company) +
-        "&body=" + encodeURIComponent(toText(d));
+        "?subject=" + encodeURIComponent(type === "general" ? "Website Enquiry – " + d.name : "Bulk Quote Request – " + d.company) +
+        "&body=" + encodeURIComponent(emailBody);
       setMsg({ text: "Opening your email app to send the enquiry…", err: false });
     } finally {
       setSending(false);
@@ -78,9 +99,12 @@ export default function Contact() {
   }
 
   function onWhatsApp() {
-    const d = collect();
+    const d = collect(formType);
     if (!d) return;
-    window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(toText(d)), "_blank");
+    const text = formType === "general"
+      ? `Hello the.chocora.co, I'd like to make an enquiry.\n\nName: ${d.name}\nMobile: ${d.phone}\nEmail: ${d.email}\nInterest: ${d.interest}\nMessage: ${d.note}`
+      : toText(d);
+    window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text), "_blank");
     setMsg({ text: "Opening WhatsApp with your request…", err: false });
   }
 
@@ -104,28 +128,49 @@ export default function Contact() {
           {/* <QRCodeBox /> */}
         </div>
 
-        <form id="form" ref={formRef} className="rv" noValidate onSubmit={onSubmit}>
-          <h3>Request a Bulk Quote</h3>
+        <form id="form" ref={formRef} className="rv" data-form-type={formType} noValidate onSubmit={onSubmit}>
+          <div className="form-toggle" role="tablist" aria-label="Choose enquiry type">
+            <button type="button" role="tab" aria-selected={formType === "general"} className={formType === "general" ? "active" : ""} onClick={() => { setFormType("general"); setMsg({ text: "", err: false }); }}>
+              General Enquiry
+            </button>
+            <button type="button" role="tab" aria-selected={formType === "order"} className={formType === "order" ? "active" : ""} onClick={() => { setFormType("order"); setMsg({ text: "", err: false }); }}>
+              Make an Order
+            </button>
+          </div>
+          <h3>{formType === "general" ? "Send Us an Enquiry" : "Request a Bulk Quote"}</h3>
           <div className="f">
-            <div><label>Your Name*<input name="name" required autoComplete="name" placeholder="Full name" /></label></div>
-            <div><label>Company*<input name="company" required autoComplete="organization" placeholder="Company name" /></label></div>
-            <div><label>Email*<input name="email" type="email" required autoComplete="email" placeholder="you@company.com" /></label></div>
-            <div><label>Phone<input name="phone" type="tel" autoComplete="tel" placeholder="+91 …" /></label></div>
-            <div><label>Quantity*<input name="qty" required placeholder="e.g. 250 boxes" /></label></div>
-            <div><label>City<input name="city" autoComplete="address-level2" placeholder="Delivery city" /></label></div>
-            <div>
-              <label>Occasion
-                <select name="occasion" defaultValue="">
-                  <option value="">Select occasion</option>
-                  {occasionOptions.map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </label>
-            </div>
-            <div><label>Needed By<input name="date" type="date" /></label></div>
-            <div className="full">
-              <label>Message<textarea name="note" rows={2} placeholder="Preferred chocolates, packaging, branding…" /></label>
-            </div>
-            <input className="hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+            {formType === "general" ? (
+              <>
+                <div><label>Your Name*<input name="name" required autoComplete="name" placeholder="Full name" /></label></div>
+                <div><label>Mobile*<input name="phone" type="tel" required autoComplete="tel" placeholder="+91 …" /></label></div>
+                <div><label>Email*<input name="email" type="email" required autoComplete="email" placeholder="you@example.com" /></label></div>
+                <div><label>Preference / Interest*<input name="interest" required placeholder="e.g. gifting, flavours, collaboration" /></label></div>
+                <div className="full"><label>Message*<textarea name="note" rows={3} required placeholder="How can we help?" /></label></div>
+                <input className="hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                <div><label>Your Name*<input name="name" required autoComplete="name" placeholder="Full name" /></label></div>
+                <div><label>Company*<input name="company" required autoComplete="organization" placeholder="Company name" /></label></div>
+                <div><label>Email*<input name="email" type="email" required autoComplete="email" placeholder="you@company.com" /></label></div>
+                <div><label>Phone<input name="phone" type="tel" autoComplete="tel" placeholder="+91 …" /></label></div>
+                <div><label>Quantity*<input name="qty" required placeholder="e.g. 250 boxes" /></label></div>
+                <div><label>City<input name="city" autoComplete="address-level2" placeholder="Delivery city" /></label></div>
+                <div>
+                  <label>Occasion
+                    <select name="occasion" defaultValue="">
+                      <option value="">Select occasion</option>
+                      {occasionOptions.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div><label>Needed By<input name="date" type="date" /></label></div>
+                <div className="full">
+                  <label>Message<textarea name="note" rows={2} placeholder="Preferred chocolates, packaging, branding…" /></label>
+                </div>
+                <input className="hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+              </>
+            )}
           </div>
           <div className="actions">
             <button type="submit" className="btn" id="send" disabled={sending}>{sending ? "Sending…" : "Send Enquiry"}</button>

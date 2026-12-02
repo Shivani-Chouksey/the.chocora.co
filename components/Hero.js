@@ -20,7 +20,16 @@ export default function Hero() {
           </div>
         </div>
         <div className="frame rv">
-          <Photo name="hero"  alt="Handmade chocolate bars, truffles and sticks" />
+            <img
+                // ref={ref}
+                // className={className}
+                alt='logo'
+                loading='lazy'
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                src='./images/Luxurious Chocolate Gift Still Life.png'
+                // onError={() => setFailed(true)}
+              />
+          {/* <Photo name="check"  alt="Handmade chocolate bars, truffles and sticks" /> */}
           <div className="tag"><b>A Little Bite of Happiness</b>the.chocora.co Artisan Chocolates</div>
         </div>
       </div>

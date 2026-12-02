@@ -5,7 +5,13 @@ export default function Corporate() {
   return (
     <section className="corp" id="corporate">
       <div className="wrap">
-        <Photo name="gift-box" alt="the.chocora.co premium gift box with ribbon" className="rv" lazy />
+        {/* <Photo name="gift-box" alt="the.chocora.co premium gift box with ribbon" className="rv" lazy /> */}
+           <img
+             loading='lazy'
+                             src='./images/gift-box.png'
+
+              // onError={() => setFailed(true)}
+            />
         <div className="rv">
           <div className="eyebrow">Corporate Gifting</div>
           <h2 style={{ fontSize: "clamp(2.2rem,4.6vw,3.5rem)" }}>

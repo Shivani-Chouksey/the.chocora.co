@@ -17,7 +17,7 @@ export default function RevealProvider() {
             io.unobserve(x.target);
           }
         }),
-      { threshold: 0.12 }
+      { threshold: 0.6 }
     );
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();

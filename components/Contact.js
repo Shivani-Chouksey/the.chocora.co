@@ -92,8 +92,16 @@ export default function Contact() {
           <h2>Let&apos;s make your gifting <span className="gold">sweeter.</span></h2>
           <p style={{ margin: "20px 0 26px" }}>For bulk orders and collaborations, reach out to us today.</p>
           <a className="btn line" href={INSTAGRAM} target="_blank" rel="noopener noreferrer">@the.chocora.co</a>
-          <Photo name="closeup" alt="Almond chocolate bar with drizzle" lazy />
-          <QRCodeBox />
+          {/* <Photo name="closeup" alt="Almond chocolate bar with drizzle" lazy /> */}
+             <img
+                // ref={ref}
+                // className={className}
+                alt='logo'
+                loading='lazy'
+                src='./images/closeup.png'
+                // onError={() => setFailed(true)}
+              />
+          {/* <QRCodeBox /> */}
         </div>
 
         <form id="form" ref={formRef} className="rv" noValidate onSubmit={onSubmit}>
